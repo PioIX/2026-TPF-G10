@@ -18,19 +18,31 @@ function PerfilContenido() {
   const [error, setError] = useState("");
   const [errorAvatar, setErrorAvatar] = useState("");
   const [cargando, setCargando] = useState(true);
-
+  const [historial, setHistorial] = useState([]); //facu
   useEffect(() => {
     const id = window.localStorage.getItem("usuarioId");
     const controlador = new AbortController();
 
-    fetch(`${BACKEND_URL}/perfil?id=${encodeURIComponent(id)}`, { signal: controlador.signal })
+    // Historial: pide al backend las últimas 5 partidas de este usuario.
+    fetch(`${BACKEND_URL}/historial?id=${encodeURIComponent(id)}`, {
+      signal: controlador.signal,
+    })
+      .then((respuesta) => respuesta.json())
+      .then((datos) => setHistorial(Array.isArray(datos) ? datos : []))
+      .catch(() => {});
+
+    fetch(`${BACKEND_URL}/perfil?id=${encodeURIComponent(id)}`, {
+      signal: controlador.signal,
+    })
       .then(async (respuesta) => {
         const datos = await respuesta.json();
-        if (!respuesta.ok) throw new Error(datos.error || "No se pudo cargar el perfil.");
+        if (!respuesta.ok)
+          throw new Error(datos.error || "No se pudo cargar el perfil.");
         setPerfil(datos);
       })
       .catch((errorFetch) => {
-        if (errorFetch.name !== "AbortError") setError(errorFetch.message || "Error al conectar con el servidor.");
+        if (errorFetch.name !== "AbortError")
+          setError(errorFetch.message || "Error al conectar con el servidor.");
       })
       .finally(() => {
         if (!controlador.signal.aborted) setCargando(false);
@@ -38,12 +50,17 @@ function PerfilContenido() {
 
     fetch(`${BACKEND_URL}/jugadores`, { signal: controlador.signal })
       .then(async (respuesta) => {
-        if (!respuesta.ok) throw new Error("No se pudo cargar la lista de jugadores.");
+        if (!respuesta.ok)
+          throw new Error("No se pudo cargar la lista de jugadores.");
         const filas = await respuesta.json();
         const unicos = new Map();
         (Array.isArray(filas) ? filas : []).forEach((fila) => {
           const nombre = `${fila.nombre || ""} ${fila.apellido || ""}`.trim();
-          if (fila.id_jugador && nombre && !unicos.has(Number(fila.id_jugador))) {
+          if (
+            fila.id_jugador &&
+            nombre &&
+            !unicos.has(Number(fila.id_jugador))
+          ) {
             unicos.set(Number(fila.id_jugador), {
               id: Number(fila.id_jugador),
               nombre,
@@ -51,23 +68,34 @@ function PerfilContenido() {
             });
           }
         });
-        setJugadores(Array.from(unicos.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")));
+        setJugadores(
+          Array.from(unicos.values()).sort((a, b) =>
+            a.nombre.localeCompare(b.nombre, "es"),
+          ),
+        );
       })
       .catch((errorFetch) => {
-        if (errorFetch.name !== "AbortError") setErrorAvatar(errorFetch.message);
+        if (errorFetch.name !== "AbortError")
+          setErrorAvatar(errorFetch.message);
       });
 
     return () => controlador.abort();
   }, []);
 
-  const opcionesJugadores = useMemo(() => jugadores.map((jugador) => jugador.nombre), [jugadores]);
+  const opcionesJugadores = useMemo(
+    () => jugadores.map((jugador) => jugador.nombre),
+    [jugadores],
+  );
   const jugadorVisible = jugadorSeleccionado;
   const inicial = perfil?.name?.trim().charAt(0).toUpperCase() || "?";
-  const efectividad = perfil && perfil.partidasJugadas > 0
-    ? Math.round((perfil.victorias * 100) / perfil.partidasJugadas)
-    : 0;
+  const efectividad =
+    perfil && perfil.partidasJugadas > 0
+      ? Math.round((perfil.victorias * 100) / perfil.partidasJugadas)
+      : 0;
   const elegirAvatar = (nombre) => {
-    const jugador = jugadores.find((opcion) => normalizarTexto(opcion.nombre) === normalizarTexto(nombre));
+    const jugador = jugadores.find(
+      (opcion) => normalizarTexto(opcion.nombre) === normalizarTexto(nombre),
+    );
     setJugadorSeleccionado(jugador || null);
     setErrorAvatar("");
   };
@@ -89,14 +117,24 @@ function PerfilContenido() {
             className="pfAvatar pfAvatarImagen"
           />
         ) : (
-          <div className="pfAvatar" aria-hidden="true">{inicial}</div>
+          <div className="pfAvatar" aria-hidden="true">
+            {inicial}
+          </div>
         )}
         <p className="pfEtiqueta">JUGADOR</p>
         <h2 id="pfTitulo" className="pfNombre">
-          {cargando ? "Cargando..." : perfil ? perfil.name : "Perfil no disponible"}
+          {cargando
+            ? "Cargando..."
+            : perfil
+              ? perfil.name
+              : "Perfil no disponible"}
         </h2>
 
-        {error && <p className="errorSocket" role="alert">{error}</p>}
+        {error && (
+          <p className="errorSocket" role="alert">
+            {error}
+          </p>
+        )}
 
         {perfil && (
           <>
@@ -120,23 +158,37 @@ function PerfilContenido() {
               />
               {jugadorSeleccionado && (
                 <div className="pfSelectorAcciones">
-                  <Button type="button" variant="ghost" onClick={quitarSeleccion}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={quitarSeleccion}
+                  >
                     Volver a mi inicial
                   </Button>
                 </div>
               )}
-              <p className="pfSelectorNota">La foto es temporal y vuelve a tu inicial al salir del perfil.</p>
-              {errorAvatar && <p className="pfSelectorError" role="alert">{errorAvatar}</p>}
+              <p className="pfSelectorNota">
+                La foto es temporal y vuelve a tu inicial al salir del perfil.
+              </p>
+              {errorAvatar && (
+                <p className="pfSelectorError" role="alert">
+                  {errorAvatar}
+                </p>
+              )}
             </section>
 
             <div className="pfStats">
               <div className="pfStat">
-                <span className="pfStatIcono" aria-hidden="true">⚽</span>
-                <strong className="pfStatNumero">{perfil.partidasJugadas}</strong>
+                <span className="pfStatIcono" aria-hidden="true">
+                  ⚽
+                </span>
+                <strong className="pfStatNumero">
+                  {perfil.partidasJugadas}
+                </strong>
                 <span className="pfStatTexto">Partidas jugadas</span>
               </div>
               <div className="pfStat">
-                <span className="pfStatIcono" aria-hidden="true">🏆</span>
+                <span className="pfStatIcono" aria-hidden="true"></span>
                 <strong className="pfStatNumero">{perfil.victorias}</strong>
                 <span className="pfStatTexto">Victorias</span>
               </div>
@@ -147,14 +199,43 @@ function PerfilContenido() {
                 <span>Efectividad</span>
                 <strong>{efectividad}%</strong>
               </div>
-              <div className="pfBarra" role="progressbar" aria-valuenow={efectividad} aria-valuemin={0} aria-valuemax={100}>
-                <div className="pfBarraRelleno" style={{ width: `${efectividad}%` }} />
+              <div
+                className="pfBarra"
+                role="progressbar"
+                aria-valuenow={efectividad}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="pfBarraRelleno"
+                  style={{ width: `${efectividad}%` }}
+                />
               </div>
             </div>
           </>
         )}
 
-        <Button href="/menu" variant="ghost">Volver al menú</Button>
+        <section className="hsSeccion">
+          <h3>Últimas partidas</h3>
+          {historial.length === 0 ? (
+            <p>Todavía no jugaste ninguna partida.</p>
+          ) : (
+            <ul className="hsLista">
+              {historial.map((partida) => (
+                <li key={partida.id} className="hsItem">
+                  <span className="hsJuego">{partida.juego}</span>
+                  <span className="hsFecha">{partida.fecha.slice(0, 10)}</span>
+                  <span className={partida.gano ? "hsGano" : "hsPerdio"}>
+                    {partida.gano ? "Ganaste " : "Perdiste "}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <Button href="/menu" variant="ghost">
+          Volver al menú
+        </Button>
       </section>
     </main>
   );
